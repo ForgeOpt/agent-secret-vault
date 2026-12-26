@@ -30,7 +30,7 @@ class TestAgentVault(unittest.TestCase):
         self.assertEqual(agent_vault.main(["--dir", str(self.vdir), "has", "GITHUB_TOKEN"]), 1)
 
     def test_exec_redacts_secret_from_stdout_and_stderr(self) -> None:
-        secret = "sk-live-998877665544332211"
+        secret = "sk-live-998877665544332211"  # noqa: S105
         with mock.patch.object(sys, "stdin", io.StringIO(secret)):
             agent_vault.main(["--dir", str(self.vdir), "put", "API_KEY"])
 
@@ -50,14 +50,16 @@ class TestAgentVault(unittest.TestCase):
         self.assertIn("[REDACTED]", err.getvalue())
 
     def test_write_env_sets_0600(self) -> None:
-        secret = "tok_abcdef123456"
+        secret = "tok_abcdef123456\nEXTRA=1"  # noqa: S105
         with mock.patch.object(sys, "stdin", io.StringIO(secret)):
             agent_vault.main(["--dir", str(self.vdir), "put", "BOT_TOKEN"])
         env_file = Path(self.tmp.name) / "app.env"
         rc = agent_vault.main(["--dir", str(self.vdir), "write-env", "BOT_TOKEN", str(env_file), "TG_TOKEN"])
         self.assertEqual(rc, 0)
         self.assertEqual(stat.S_IMODE(os.stat(env_file).st_mode), 0o600)
-        self.assertIn('TG_TOKEN="tok_abcdef123456"', env_file.read_text(encoding="utf-8"))
+        content = env_file.read_text(encoding="utf-8")
+        self.assertIn('TG_TOKEN="tok_abcdef123456\\nEXTRA=1"', content)
+        self.assertEqual(len(content.splitlines()), 1)
 
 
 if __name__ == "__main__":

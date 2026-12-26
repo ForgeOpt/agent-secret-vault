@@ -83,7 +83,7 @@ def _validate_name(name: str) -> str:
 def redact_text(text: str, secrets: list[str]) -> str:
     """Replace all occurrences of secret values in output text."""
     out = text
-    for sec in sorted({s for s in secrets if s and len(s) >= 4}, key=len, reverse=True):
+    for sec in sorted({s for s in secrets if s}, key=len, reverse=True):
         out = out.replace(sec, "[REDACTED]")
     return out
 
@@ -189,9 +189,9 @@ def cmd_http(
         req_headers[k.strip()] = v.strip()
 
     body = data.encode("utf-8") if data is not None else None
-    req = urllib.request.Request(url, data=body, headers=req_headers, method=method.upper())
+    req = urllib.request.Request(url, data=body, headers=req_headers, method=method.upper())  # noqa: S310
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
             out = resp.read().decode("utf-8", errors="replace")
             print(f"HTTP {resp.status}")
             print(redact_text(out, injected))
@@ -220,7 +220,12 @@ def cmd_write_env(vault_dir: Path, name: str, env_path: str, env_key: str) -> in
             for line in target.read_text(encoding="utf-8").splitlines()
             if not line.startswith(f"{env_key}=")
         ]
-    escaped = val.replace("\\", "\\\\").replace('"', '\\"')
+    escaped = (
+        val.replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("\r", "\\r")
+        .replace("\n", "\\n")
+    )
     lines.append(f'{env_key}="{escaped}"')
     _atomic_write(target, ("\n".join(lines) + "\n").encode("utf-8"), 0o600)
     print(f"Wrote {env_key} to {target} (0600)")
